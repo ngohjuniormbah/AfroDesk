@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AfroDesk
 
-## Getting Started
+AfroDesk is a responsive Next.js marketplace for digital products and creative services across West and Central Africa. The interface follows the mobile screens in `stitch_afrodesk_marketplace_prototype.zip` and uses FCFA pricing.
 
-First, run the development server:
+## Stack
+
+- Next.js App Router, React, and TypeScript
+- Tailwind CSS 4 with a small set of custom responsive styles
+- Supabase Auth and Postgres for account sign-in and published listings
+
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Without them, the app displays labeled sample data and keeps newly created listings in the current preview session.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To configure Supabase, run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL editor. Email sign-in uses Supabase magic links; configure the project's Auth URL allow list to include your local and deployed app URLs.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Test on the Android emulator
 
-## Learn More
+Start the app so the emulator can reach the development server:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run dev:android
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+In another terminal, launch the Pixel 6 emulator:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run android:emulator
+```
 
-## Deploy on Vercel
+Open Chrome in the emulator and visit `http://10.0.2.2:3001`. The emulator forwards that address to this computer.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Available scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run dev` — start the development server
+- `npm run dev:android` — start the development server for emulator access on port 3001
+- `npm run android:emulator` — launch the AfroDesk Pixel 6 virtual device
+- `npm run lint` — run ESLint
+- `npm run build` — create a production build
