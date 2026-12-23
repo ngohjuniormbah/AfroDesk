@@ -3,6 +3,10 @@ import type { Listing, Order, SellerItem } from "@/lib/types";
 export const demoListings: Listing[] = [
   {
     id: "menu-templates",
+    location: "Douala, Cameroon",
+    details: "Organize dishes by course, add prices in FCFA and highlight daily specials. The gallery includes sample lunch and dinner layouts so you can compare how each page reads before ordering.",
+    gallery: ["/images/listings/menu-1.webp", "/images/listings/menu-2.webp"],
+    description: "Lay out your dishes, daily specials and prices in a coordinated restaurant menu.",
     title: "Restaurant Menu Templates",
     seller: "Kofi Mensah",
     price: 7500,
@@ -13,6 +17,10 @@ export const demoListings: Listing[] = [
   },
   {
     id: "invoice-pack",
+    location: "Douala, Cameroon",
+    details: "Prepare itemized invoices and matching receipts for your clients. Preview the line-item layout, totals and payment reference fields in the gallery.",
+    gallery: ["/images/listings/invoice-1.webp", "/images/listings/invoice-2.webp"],
+    description: "Give each client a clear breakdown of services, charges and payment details.",
     title: "Business Invoice Pack",
     seller: "Kofi Mensah",
     price: 5000,
@@ -23,6 +31,10 @@ export const demoListings: Listing[] = [
   },
   {
     id: "brand-identity",
+    location: "Yaoundé, Cameroon",
+    details: "Commission a custom visual identity for your business. The portfolio previews show how colours and typography can work together. After ordering, prepare your business name, audience and design preferences for the seller.",
+    gallery: ["/images/listings/identity-1.webp", "/images/listings/identity-2.webp"],
+    description: "Work with Aminata to develop a visual identity for your business.",
     title: "Custom Brand Identity",
     seller: "Aminata Diallo",
     price: 35000,
@@ -33,6 +45,10 @@ export const demoListings: Listing[] = [
   },
   {
     id: "social-launch",
+    location: "Yaoundé, Cameroon",
+    details: "Coordinate the first posts in a launch campaign. Preview a launch announcement and a coming-soon layout, then adapt the headlines and collection details for your audience.",
+    gallery: ["/images/listings/social-1.webp", "/images/listings/social-2.webp"],
+    description: "Bring your launch announcements together with matching social media layouts.",
     title: "Social Media Launch Kit",
     seller: "Aminata Diallo",
     price: 12000,
@@ -46,6 +62,7 @@ export const demoListings: Listing[] = [
 export const demoOrders: Order[] = [
   {
     id: "AFD-2048",
+    description: "Restaurant menu layouts for listing dishes, prices and daily specials, with coordinated lunch and dinner designs.",
     title: "Restaurant Menu Templates",
     seller: "Kofi Mensah",
     date: "Dec 22",
@@ -55,6 +72,7 @@ export const demoOrders: Order[] = [
   },
   {
     id: "AFD-2041",
+    description: "A custom visual identity for your business, including colour and typography direction from Aminata Diallo.",
     title: "Custom Brand Identity",
     seller: "Aminata Diallo",
     date: "Dec 20",
@@ -64,6 +82,7 @@ export const demoOrders: Order[] = [
   },
   {
     id: "AFD-2019",
+    description: "A set of matching invoice and receipt layouts for recording services, charges and payment references.",
     title: "Business Invoice Pack",
     seller: "Kofi Mensah",
     date: "Dec 14",
@@ -73,6 +92,7 @@ export const demoOrders: Order[] = [
   },
   {
     id: "AFD-1994",
+    description: "Coordinated launch and coming-soon layouts for announcing a new collection on social media.",
     title: "Social Media Launch Kit",
     seller: "Aminata Diallo",
     date: "Dec 08",
@@ -96,7 +116,7 @@ export const demoSellerItems: SellerItem[] = [
   {
     ...demoListings[2],
     status: "Action needed",
-    detail: "Studio order · Due in 2 days",
+    detail: "Service order · Due in 2 days",
   },
   {
     id: "catering-flyers",

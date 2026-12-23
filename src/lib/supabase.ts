@@ -2,6 +2,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ListingRow = {
   id: string;
+  gallery_urls?: string[] | null;
+  location?: string | null;
+  details?: string | null;
+  description?: string | null;
+  type_label?: string | null;
   title: string;
   seller_id: string;
   seller_name: string;
@@ -14,9 +19,12 @@ export type ListingRow = {
   created_at: string;
 };
 
+type OptionRow = { owner_id: string; option_group: "type" | "category"; name: string; kind: "market" | "studio" };
+
 type Database = {
   public: {
     Tables: {
+      listing_options: { Row: OptionRow; Insert: OptionRow; Update: Partial<OptionRow>; Relationships: [] };
       listings: {
         Row: ListingRow;
         Insert: Omit<ListingRow, "id" | "created_at"> & {

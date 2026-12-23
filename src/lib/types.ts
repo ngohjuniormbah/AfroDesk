@@ -2,6 +2,11 @@ export type MarketplaceKind = "market" | "studio";
 
 export type Listing = {
   id: string;
+  typeLabel?: string | null;
+  gallery?: string[] | null;
+  location?: string | null;
+  details?: string | null;
+  description?: string | null;
   title: string;
   seller: string;
   price: number;
@@ -12,6 +17,7 @@ export type Listing = {
 };
 
 export type Order = {
+  description: string;
   id: string;
   title: string;
   seller: string;

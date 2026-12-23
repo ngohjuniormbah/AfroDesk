@@ -1,12 +1,13 @@
 "use client";
 
+import { ListingOptionField, useListingOptions } from "./listing-options";
 import Image from "next/image";
 import {
-  ArrowDownUp,
+  ArrowLeft,
   ArrowRight,
   Bell,
-  Check,
   ChevronDown,
+  ChevronRight,
   CircleHelp,
   Download,
   Heart,
@@ -18,14 +19,12 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  ShoppingBag,
-  SlidersHorizontal,
   Store,
   UserRound,
   Wallet,
   X,
 } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { demoListings, demoOrders, demoSellerItems } from "@/lib/demo-data";
 import {
@@ -33,12 +32,12 @@ import {
   hasSupabaseConfig,
   type ListingRow,
 } from "@/lib/supabase";
-import type { Listing, MarketplaceKind, Order, SellerItem } from "@/lib/types";
+import type { Listing, Order, SellerItem } from "@/lib/types";
 import type { User } from "@supabase/supabase-js";
 
 type Section = "Explore" | "Orders" | "Sell" | "Account";
 type DataState = "preview" | "loading" | "live" | "error";
-type SortMode = "relevance" | "low" | "high";
+
 
 const navItems: { label: Section; icon: typeof LayoutGrid }[] = [
   { label: "Explore", icon: LayoutGrid },
@@ -49,7 +48,7 @@ const navItems: { label: Section; icon: typeof LayoutGrid }[] = [
 
 const orderFilters = ["All", "Active", "Completed", "Pending"] as const;
 const sellerFilters = ["All", "Published", "Drafts", "Orders"] as const;
-const categories = ["All", "Templates", "Branding", "Invoices & docs"] as const;
+
 
 function formatPrice(price: number) {
   return `${new Intl.NumberFormat("en-US").format(price)} FCFA`;
@@ -65,6 +64,11 @@ function listingFromRow(row: ListingRow): Listing {
     kind: row.kind,
     image: row.image_url,
     delivery: row.delivery,
+    description: row.description,
+    typeLabel: row.type_label,
+    details: row.details,
+    location: row.location,
+    gallery: row.gallery_urls,
   };
 }
 
@@ -94,27 +98,6 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function Chip({
-  active,
-  children,
-  onClick,
-}: {
-  active: boolean;
-  children: ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`filter-chip ${active ? "filter-chip-active" : ""}`}
-      aria-pressed={active}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
 function EmptyState({
   title,
   copy,
@@ -138,6 +121,43 @@ function EmptyState({
   );
 }
 
+function listingDescription(listing: Listing) {
+  return listing.description?.trim() || `${listing.category} from ${listing.seller}. Delivery: ${listing.delivery}.`;
+}
+
+function ListingDetails({ listing, checkout, onConfirm }: {
+  listing: Listing; checkout: boolean; onConfirm: () => void;
+}) {
+  const [photo, setPhoto] = useState(0);
+  const images = Array.from(new Set([listing.image, ...(listing.gallery ?? []).filter(Boolean)]));
+  const selectedPhoto = checkout ? 0 : Math.min(photo, images.length - 1);
+  const path = "#listing/" + encodeURIComponent(listing.id);
+  return (
+    <section className="purchase-page">
+      <a className="product-back" href={checkout ? path : "#explore"} aria-label={checkout ? "Back to listing" : "Back to Explore"}><ArrowLeft size={22} /></a>
+      <article>
+        <Image className="detail-cover product-photo" src={images[selectedPhoto]} alt={listing.title + " — image " + (selectedPhoto + 1)} width={720} height={408} unoptimized />
+        {!checkout && images.length > 1 && <div className="gallery-strip" role="group" aria-label="Product images">
+          {images.map((src, i) => <button type="button" key={src} aria-label={`View image ${i + 1} of ${images.length}`} aria-pressed={i === selectedPhoto} onClick={() => setPhoto(i)}>
+            <Image src={src} alt="" width={88} height={62} unoptimized />
+          </button>)}
+        </div>}
+        <div className="detail-body">
+          <h1>{checkout ? "Review your order" : listing.title}</h1>
+          {checkout ? <p>{listing.title}</p> : <p>{listingDescription(listing)}</p>}
+          {!checkout && listing.details && <p>{listing.details}</p>}
+          {!checkout && <h2 className="product-spec-heading">Listing details</h2>}
+          <dl>{[["Seller", listing.seller], ...(!checkout ? [["Seller location", listing.location?.trim() || "Not provided"], ["Type", listing.typeLabel || (listing.kind === "studio" ? "Creative service" : "Digital product")]] : []), ["Delivery", listing.delivery], ...(checkout ? [["Service fee", formatPrice(0)]] : []), [checkout ? "Total" : "Price", formatPrice(listing.price)]].map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}</dl>
+          {checkout ? <><p>Demo checkout. No payment will be taken.</p><button className="button button-primary" onClick={onConfirm}>Place demo order</button></> :
+            <a className="button button-primary" href={path + "/checkout"}>{listing.kind === "studio" ? "Place order" : "Buy now"}</a>}
+        </div>
+      </article>
+    </section>
+  );
+}
+
 function ListingCard({
   listing,
   saved,
@@ -151,42 +171,15 @@ function ListingCard({
 }) {
   return (
     <article className="listing-card">
-      <button
-        type="button"
-        className="listing-image-button"
-        onClick={() => onOpen(listing)}
-        aria-label={`View ${listing.title}`}
-      >
-        <Image
-          src={listing.image}
-          alt={`${listing.title} preview`}
-          width={132}
-          height={112}
-          className="listing-image"
-          unoptimized
-        />
+      <button className="offer-link" type="button" onClick={() => onOpen(listing)} aria-label={`View ${listing.title}`}>
+        <Image src={listing.image} alt="" width={680} height={380} className="offer-cover" unoptimized />
+        <span className="offer-copy">
+          <small>{listing.delivery}</small>
+          <strong>{listing.title}</strong>
+          <span className="offer-summary">{listingDescription(listing)}</span>
+          <span className="listing-meta"><span className="seller-name">{listing.seller}</span><b>{formatPrice(listing.price)}</b></span>
+        </span>
       </button>
-      <div className="listing-copy">
-        <div className="listing-kicker">
-          <span className={`listing-tag ${listing.kind === "studio" ? "tag-studio" : ""}`}>
-            {listing.kind === "studio" ? "Studio" : listing.category}
-          </span>
-          <span className="delivery-note">
-            {listing.kind === "studio" ? listing.delivery : "Instant"}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="listing-title-button"
-          onClick={() => onOpen(listing)}
-        >
-          {listing.title}
-        </button>
-        <div className="listing-meta">
-          <span className="seller-name">{listing.seller}</span>
-          <span className="listing-price">{formatPrice(listing.price)}</span>
-        </div>
-      </div>
       <button
         type="button"
         className={`save-button ${saved ? "is-saved" : ""}`}
@@ -200,30 +193,31 @@ function ListingCard({
   );
 }
 
-function StatusPill({ status }: { status: Order["status"] | SellerItem["status"] }) {
-  const tone =
-    status === "Ready to download" || status === "Published"
-      ? "status-success"
-      : status === "Payment pending" || status === "Action needed"
-        ? "status-warning"
-        : status === "Deliverable submitted"
-          ? "status-primary"
-          : "status-neutral";
-  return <span className={`status-pill ${tone}`}>{status}</span>;
-}
-
 export default function AfroDeskApp() {
   const [activeSection, setActiveSection] = useState<Section>("Explore");
-  const [kind, setKind] = useState<MarketplaceKind | "all">("all");
-  const [category, setCategory] = useState<string>("All");
   const [query, setQuery] = useState("");
   const [activeOrderFilter, setActiveOrderFilter] = useState<(typeof orderFilters)[number]>("All");
   const [activeSellerFilter, setActiveSellerFilter] = useState<(typeof sellerFilters)[number]>("All");
   const [orderQuery, setOrderQuery] = useState("");
   const [sellerQuery, setSellerQuery] = useState("");
-  const [sortMode, setSortMode] = useState<SortMode>("relevance");
-  const [maxPrice, setMaxPrice] = useState(50000);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [locationHash, setLocationHash] = useState("");
+  const [orders, setOrders] = useState<Order[]>(demoOrders);
+  useEffect(() => {
+    function syncLocation() {
+      const hash = window.location.hash;
+      setLocationHash(hash);
+      if (hash.startsWith("#listing/") || hash === "#explore") setActiveSection("Explore");
+      if (hash.startsWith("#sell/")) setActiveSection("Sell");
+      if (hash.startsWith("#orders/")) setActiveSection("Orders");
+      for (const { label } of navItems) {
+        if (hash === "#" + label.toLowerCase()) setActiveSection(label);
+      }
+      window.scrollTo(0, 0);
+    }
+    syncLocation();
+    window.addEventListener("hashchange", syncLocation);
+    return () => window.removeEventListener("hashchange", syncLocation);
+  }, []);
   const [createOpen, setCreateOpen] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [listings, setListings] = useState(demoListings);
@@ -233,6 +227,7 @@ export default function AfroDeskApp() {
   );
   const [dataError, setDataError] = useState("");
   const [user, setUser] = useState<User | null>(null);
+  const catalogue = useListingOptions(user?.id);
   const [authEmail, setAuthEmail] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [toast, setToast] = useState("");
@@ -331,24 +326,28 @@ export default function AfroDeskApp() {
   }, []);
 
   const filteredListings = useMemo(() => {
-    const filtered = listings.filter((listing) => {
-      const matchKind = kind === "all" || listing.kind === kind;
-      const matchCategory =
-        category === "All" ||
-        listing.category.toLowerCase() === category.toLowerCase();
-      const matchQuery = `${listing.title} ${listing.seller} ${listing.category}`
-        .toLowerCase()
-        .includes(query.toLowerCase().trim());
-      return matchKind && matchCategory && matchQuery && listing.price <= maxPrice;
-    });
+    return listings.filter((item) => [item.title, item.seller, item.category, item.description]
+      .join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  }, [listings, query]);
 
-    if (sortMode === "low") return filtered.sort((a, b) => a.price - b.price);
-    if (sortMode === "high") return filtered.sort((a, b) => b.price - a.price);
-    return filtered;
-  }, [category, kind, listings, maxPrice, query, sortMode]);
+  const listingRoute = locationHash.match(/^#listing\/([^/]+)(\/checkout)?$/);
+  const selectedListing = listings.find((item) => listingRoute?.[1] === encodeURIComponent(item.id));
+  const selectedSellerItem = sellerItems.find((item) => locationHash === "#sell/" + encodeURIComponent(item.id));
+  const selectedOrder = orders.find((order) => locationHash === "#orders/" + encodeURIComponent(order.id));
+  function placeDemoOrder(item: Listing) {
+    const order: Order = { id: "DEMO-" + crypto.randomUUID().slice(0, 8),
+      description: item.details?.trim() || listingDescription(item),
+      title: item.title, seller: item.seller, date: new Date().toLocaleDateString(),
+      price: item.price, image: item.image, status: "Payment pending" };
+    setOrders((current) => [order, ...current]);
+    setOrderQuery("");
+    setActiveOrderFilter("All");
+    window.location.hash = "orders";
+    showToast("Demo order placed. No payment taken.");
+  }
 
   const filteredOrders = useMemo(() => {
-    return demoOrders.filter((order) => {
+    return orders.filter((order) => {
       const statusMatch =
         activeOrderFilter === "All" ||
         (activeOrderFilter === "Active" &&
@@ -361,7 +360,7 @@ export default function AfroDeskApp() {
         .includes(orderQuery.toLowerCase().trim());
       return statusMatch && searchMatch;
     });
-  }, [activeOrderFilter, orderQuery]);
+  }, [orders, activeOrderFilter, orderQuery]);
 
   const filteredSellerItems = useMemo(() => {
     return sellerItems.filter((item) => {
@@ -384,10 +383,7 @@ export default function AfroDeskApp() {
   };
 
   const resetExplore = () => {
-    setKind("all");
-    setCategory("All");
     setQuery("");
-    setMaxPrice(50000);
   };
 
   const handleMagicLink = async (event: FormEvent<HTMLFormElement>) => {
@@ -432,7 +428,9 @@ export default function AfroDeskApp() {
     const title = String(form.get("title") ?? "").trim();
     const rawPrice = Number(form.get("price"));
     const selectedCategory = String(form.get("category") ?? "Templates");
-    const selectedKind = String(form.get("kind") ?? "market") as MarketplaceKind;
+    const selectedType = catalogue.options.type.find(item => item.name === form.get("type"));
+    if (!selectedType) { showToast("Choose a listing type."); return; }
+    const selectedKind = selectedType.kind;
 
     if (!title || !Number.isFinite(rawPrice) || rawPrice < 1) {
       showToast("Add a title and a price greater than zero.");
@@ -446,6 +444,7 @@ export default function AfroDeskApp() {
         title,
         seller: "Kofi Mensah",
         price: Math.round(rawPrice),
+        typeLabel: selectedType.name,
         category: selectedCategory,
         kind: selectedKind,
         image:
@@ -477,6 +476,7 @@ export default function AfroDeskApp() {
     const { data, error } = await supabase.from("listings").insert({
       title,
       seller_id: authData.user.id,
+      type_label: selectedType.name,
       seller_name: authData.user.user_metadata.full_name || authData.user.email || "AfroDesk seller",
       price: Math.round(rawPrice),
       category: selectedCategory,
@@ -505,12 +505,8 @@ export default function AfroDeskApp() {
     showToast("Draft saved to your seller workspace.");
   };
 
-  const openListing = (listing: Listing) => {
-    showToast(`${listing.title} · ${listing.delivery}`);
-  };
-
   return (
-    <div className="app-shell">
+    <div className={(activeSection === "Explore" && selectedListing) || (activeSection === "Orders" && selectedOrder) || (activeSection === "Sell" && selectedSellerItem) ? "app-shell product-screen" : "app-shell"}>
       <aside className="desktop-sidebar">
         <div className="sidebar-top">
           <Brand />
@@ -521,11 +517,10 @@ export default function AfroDeskApp() {
                 key={label}
                 type="button"
                 className={`nav-link ${activeSection === label ? "nav-link-active" : ""}`}
-                onClick={() => setActiveSection(label)}
+                onClick={() => { window.location.hash = label.toLowerCase(); setActiveSection(label); }}
               >
                 <Icon size={19} strokeWidth={1.8} />
                 <span>{label}</span>
-                {label === "Orders" && <span className="nav-count">2</span>}
               </button>
             ))}
           </nav>
@@ -577,15 +572,16 @@ export default function AfroDeskApp() {
         </header>
 
         <main className="content-wrap">
-          {activeSection === "Explore" && (
+          {activeSection === "Explore" && selectedListing && <ListingDetails key={selectedListing.id} listing={selectedListing} checkout={Boolean(listingRoute?.[2])} onConfirm={() => placeDemoOrder(selectedListing)} />}
+          {activeSection === "Explore" && !selectedListing && (
             <section className="page-section" aria-labelledby="explore-heading">
               <div className="page-heading">
                 <div>
-                  <p className="eyebrow">AFRODESK MARKETPLACE</p>
-                  <h1 id="explore-heading">Find something good.</h1>
-                  <p className="page-subtitle">Digital tools and creative talent, made for your business.</p>
+
+                  <h1 id="explore-heading">Explore</h1>
+                  <p className="page-subtitle">Digital products and creative services.</p>
                 </div>
-                <div className="heading-note"><ShieldCheck size={17} /> Made for local business</div>
+
               </div>
 
               {dataState === "loading" && (
@@ -597,12 +593,6 @@ export default function AfroDeskApp() {
                   <button type="button" onClick={() => void loadLiveListings()}>Try again</button>
                 </div>
               )}
-              {dataState === "live" && (
-                <div className="data-banner data-banner-live">
-                  <Check size={16} /> Live listings from Supabase
-                </div>
-              )}
-
               <div className="explore-tools">
                 <label className="search-field">
                   <Search size={19} />
@@ -611,37 +601,11 @@ export default function AfroDeskApp() {
                     type="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search templates, invoices, logos…"
+                    placeholder="Search the marketplace…"
                     aria-label="Search marketplace listings"
                   />
                   <kbd>⌘ K</kbd>
                 </label>
-                <button className="button button-outline filter-button" type="button" onClick={() => setFilterOpen(true)}>
-                  <SlidersHorizontal size={17} />
-                  <span>Filter</span>
-                  {(maxPrice < 50000 || sortMode !== "relevance") && <span className="filter-indicator" />}
-                </button>
-              </div>
-
-              <div className="explore-switch-row">
-                <div className="segmented-control" role="tablist" aria-label="Marketplace type">
-                  <button type="button" role="tab" aria-selected={kind !== "studio"} className={kind !== "studio" ? "segment-active" : ""} onClick={() => setKind("all")}>
-                    <ShoppingBag size={16} /> Market
-                  </button>
-                  <button type="button" role="tab" aria-selected={kind === "studio"} className={kind === "studio" ? "segment-active" : ""} onClick={() => setKind("studio")}>
-                    Studio
-                  </button>
-                </div>
-                <p className="seller-prompt">Are you a creator? <button type="button" onClick={() => setActiveSection("Sell")}>Start selling <ArrowRight size={14} /></button></p>
-              </div>
-
-              <div className="listing-toolbar">
-                <div className="chips-row" aria-label="Filter by category">
-                  {categories.map((item) => (
-                    <Chip key={item} active={category === item} onClick={() => setCategory(item)}>{item}</Chip>
-                  ))}
-                </div>
-                <span className="results-label">{filteredListings.length} listings</span>
               </div>
 
               {filteredListings.length ? (
@@ -652,138 +616,151 @@ export default function AfroDeskApp() {
                       listing={listing}
                       saved={savedIds.includes(listing.id)}
                       onToggleSaved={toggleSaved}
-                      onOpen={openListing}
+                      onOpen={(item) => { window.location.hash = "listing/" + encodeURIComponent(item.id); }}
                     />
                   ))}
                 </div>
               ) : (
                 <EmptyState
                   title="No matching listings"
-                  copy="Try another keyword or clear your active filters to see all offers."
+                  copy="Try a different product, service or seller name."
                   onReset={resetExplore}
                 />
               )}
-              <div className="discovery-note">
-                <span><strong>Built around your business.</strong> Find practical templates or work directly with local creatives.</span>
-                <button type="button" onClick={() => setKind("studio")}>Explore Studio <ArrowRight size={15} /></button>
-              </div>
+
             </section>
           )}
 
-          {activeSection === "Orders" && (
-            <section className="page-section" aria-labelledby="orders-heading">
-              <div className="page-heading">
-                <div>
-                  <p className="eyebrow">YOUR ACTIVITY</p>
-                  <h1 id="orders-heading">Orders</h1>
-                  <p className="page-subtitle">Track downloads, deliveries and payments in one place.</p>
+          {activeSection === "Orders" && selectedOrder && (
+            <section className="purchase-page" aria-labelledby="order-title">
+              <a className="product-back" href="#orders" aria-label="Back to my orders"><ArrowLeft size={22} /></a>
+              <article>
+                <Image className="detail-cover product-photo" src={selectedOrder.image} alt="" width={720} height={408} unoptimized />
+                <div className="detail-body">
+                  <h1 id="order-title">{selectedOrder.title}</h1>
+                  <p>{selectedOrder.description}</p>
+                  <dl>
+                    <div><dt>Seller</dt><dd>{selectedOrder.seller}</dd></div>
+                    <div><dt>Ordered on</dt><dd>{selectedOrder.date}</dd></div>
+                    <div><dt>Order reference</dt><dd>#{selectedOrder.id}</dd></div>
+                    <div><dt>Order total</dt><dd>{formatPrice(selectedOrder.price)}</dd></div>
+                  </dl>
+                  {selectedOrder.status === "Ready to download" && <button type="button" className="button button-primary" onClick={() => showToast("Your download is ready.")}><Download size={16} /> Download order</button>}
                 </div>
-                <div className="heading-stat"><span>All time</span><strong>04 <small>orders</small></strong></div>
+              </article>
+            </section>
+          )}
+          {activeSection === "Orders" && !selectedOrder && (
+            <section className="purchase-history" aria-labelledby="orders-heading">
+              <header className="history-heading">
+                <h1 id="orders-heading">My orders</h1>
+                <span>{orders.length} {orders.length === 1 ? "purchase" : "purchases"}</span>
+              </header>
+              <div className="history-controls">
+                <label className="history-search">
+                  <Search size={18} aria-hidden="true" />
+                  <input type="search" aria-label="Search orders" placeholder="Search orders" value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} />
+                </label>
+                <label className="history-select">
+                  <select aria-label="Filter orders by status" value={activeOrderFilter} onChange={(event) => setActiveOrderFilter(event.target.value as typeof activeOrderFilter)}>
+                    {orderFilters.map((filter) => <option key={filter} value={filter}>{filter === "All" ? "All statuses" : filter}</option>)}
+                  </select>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </label>
               </div>
-              <div className="summary-strip">
-                <div><span className="summary-icon summary-blue"><Download size={17} /></span><span><small>Ready to download</small><strong>1 order</strong></span></div>
-                <div><span className="summary-icon summary-amber"><ArrowDownUp size={17} /></span><span><small>In progress</small><strong>2 orders</strong></span></div>
-                <div><span className="summary-icon summary-green"><Check size={17} /></span><span><small>Completed</small><strong>1 order</strong></span></div>
-              </div>
-              <div className="section-toolbar">
-                <div className="chips-row">
-                  {orderFilters.map((filter) => (
-                    <Chip key={filter} active={activeOrderFilter === filter} onClick={() => setActiveOrderFilter(filter)}>{filter}</Chip>
-                  ))}
-                </div>
-                <label className="compact-search"><Search size={16} /><input value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} placeholder="Find an order" /></label>
-              </div>
-              <div className="feed-heading"><h2>Recent orders</h2><span>{filteredOrders.length} orders</span></div>
               {filteredOrders.length ? (
-                <div className="order-list">
+                <div className="history-list">
                   {filteredOrders.map((order) => (
-                    <article className="order-row" key={order.id}>
-                      <Image src={order.image} alt="" width={76} height={76} className="order-image" unoptimized />
-                      <div className="order-details">
-                        <div className="order-id">#{order.id}</div>
-                        <h3>{order.title}</h3>
-                        <div className="order-meta"><span>{order.seller}</span><i /> <span>{order.date}</span></div>
-                      </div>
-                      <div className="order-end">
-                        <StatusPill status={order.status} />
-                        <strong>{formatPrice(order.price)}</strong>
-                      </div>
-                      {order.status === "Ready to download" && <button className="download-button" type="button" onClick={() => showToast("Your download is ready.")} aria-label="Download order"><Download size={17} /></button>}
-                    </article>
+                    <a key={order.id} className="purchase-record order-entry" href={`#orders/${encodeURIComponent(order.id)}`}>
+                      <Image src={order.image} alt="" width={72} height={72} unoptimized />
+                      <span className="record-copy"><strong>{order.title}</strong><span>{order.seller} · {order.date}</span><b>{formatPrice(order.price)}</b></span>
+                      <ChevronRight className="record-chevron" size={18} aria-hidden="true" />
+                    </a>
                   ))}
                 </div>
               ) : (
-                <EmptyState title="No matching orders" copy="Try another search or clear your active status filter." onReset={() => { setOrderQuery(""); setActiveOrderFilter("All"); }} />
+                <div className="history-empty"><ReceiptText size={30} /><h2>No matching orders</h2><p>Try a different product, seller or order reference.</p>
+                  <button type="button" className="button button-primary" onClick={() => { setOrderQuery(""); setActiveOrderFilter("All"); }}>Reset search and filters</button>
+                </div>
               )}
             </section>
           )}
 
-          {activeSection === "Sell" && (
-            <section className="page-section" aria-labelledby="sell-heading">
-              <div className="page-heading">
-                <div>
-                  <p className="eyebrow">SELLER WORKSPACE</p>
-                  <h1 id="sell-heading">Your work, your way.</h1>
-                  <p className="page-subtitle">Manage your listings and keep client work moving.</p>
+          {activeSection === "Sell" && selectedSellerItem && (
+            <section className="purchase-page" aria-labelledby="seller-listing-title">
+              <a className="product-back" href="#sell" aria-label="Back to my listings"><ArrowLeft size={22} /></a>
+              <article>
+                <Image className="detail-cover product-photo" src={selectedSellerItem.image} alt="" width={720} height={408} unoptimized />
+                <div className="detail-body">
+                  <h1 id="seller-listing-title">{selectedSellerItem.title}</h1>
+                  <p>{selectedSellerItem.details || listingDescription(selectedSellerItem)}</p>
+                  <dl>
+                    <div><dt>Status</dt><dd>{selectedSellerItem.status}</dd></div>
+                    <div><dt>Listing type</dt><dd>{selectedSellerItem.typeLabel || (selectedSellerItem.kind === "studio" ? "Creative service" : "Digital product")}</dd></div>
+                    <div><dt>Category</dt><dd>{selectedSellerItem.category}</dd></div>
+                    <div><dt>Activity</dt><dd>{selectedSellerItem.detail}</dd></div>
+                    <div><dt>Delivery</dt><dd>{selectedSellerItem.delivery}</dd></div>
+                    <div><dt>Price</dt><dd>{formatPrice(selectedSellerItem.price)}</dd></div>
+                  </dl>
                 </div>
-                <button className="button button-primary new-listing-button" type="button" onClick={() => setCreateOpen(true)}>
-                  <Plus size={18} /> New listing
-                </button>
+              </article>
+            </section>
+          )}
+          {activeSection === "Sell" && !selectedSellerItem && (
+            <section className="purchase-history" aria-labelledby="sell-heading">
+              <header className="history-heading">
+                <h1 id="sell-heading">My listings</h1>
+                <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}><Plus size={17} /> New listing</button>
+              </header>
+              <div className="history-controls">
+                <label className="history-search">
+                  <Search size={18} aria-hidden="true" />
+                  <input type="search" aria-label="Search listings" placeholder="Search listings" value={sellerQuery} onChange={(event) => setSellerQuery(event.target.value)} />
+                </label>
+                <label className="history-select">
+                  <select aria-label="Filter listings by status" value={activeSellerFilter} onChange={(event) => setActiveSellerFilter(event.target.value as typeof activeSellerFilter)}>
+                    {sellerFilters.map((filter) => <option key={filter} value={filter}>{filter === "All" ? "All statuses" : filter}</option>)}
+                  </select>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </label>
               </div>
-              <div className="seller-metrics">
-                <div className="metric-card"><span className="metric-icon metric-sales"><ShoppingBag size={17} /></span><span>Published listings</span><strong>2 <small>live</small></strong><em>Available in Market</em></div>
-                <div className="metric-card"><span className="metric-icon metric-earnings"><ArrowDownUp size={17} /></span><span>Needs attention</span><strong>1 <small>order</small></strong><em>Studio delivery due in 2 days</em></div>
-                <div className="metric-card"><span className="metric-icon metric-rating"><Check size={17} /></span><span>Product sales</span><strong>23 <small>sales</small></strong><em>Across 2 published listings</em></div>
-              </div>
-              <div className="section-toolbar">
-                <div className="chips-row">
-                  {sellerFilters.map((filter) => (
-                    <Chip key={filter} active={activeSellerFilter === filter} onClick={() => setActiveSellerFilter(filter)}>{filter}</Chip>
-                  ))}
-                </div>
-                <label className="compact-search"><Search size={16} /><input value={sellerQuery} onChange={(event) => setSellerQuery(event.target.value)} placeholder="Find a listing" /></label>
-              </div>
-              <div className="feed-heading"><h2>Workspace</h2><span>{filteredSellerItems.length} items</span></div>
               {filteredSellerItems.length ? (
-                <div className="seller-list">
+                <div className="history-list">
                   {filteredSellerItems.map((item) => (
-                    <article className="seller-row" key={item.id}>
-                      <Image src={item.image} alt="" width={76} height={76} className="order-image" unoptimized />
-                      <div className="order-details">
-                        <div className="seller-row-top"><StatusPill status={item.status} /><span>{item.detail}</span></div>
-                        <h3>{item.title}</h3>
-                        <div className="order-meta"><span>{item.delivery}</span><i /><span>{item.category}</span></div>
-                      </div>
-                      <strong className="seller-price">{formatPrice(item.price)}</strong>
-                      <button className="row-more" type="button" aria-label={`More options for ${item.title}`} onClick={() => showToast(`${item.title} · Seller options`)}>···</button>
-                    </article>
+                    <a key={item.id} className="purchase-record order-entry" href={`#sell/${encodeURIComponent(item.id)}`}>
+                      <Image src={item.image} alt="" width={72} height={72} unoptimized />
+                      <span className="record-copy"><strong>{item.title}</strong><span>{item.status === "Draft" ? "Draft" : item.delivery}</span><b>{formatPrice(item.price)}</b></span>
+                      <ChevronRight className="record-chevron" size={18} aria-hidden="true" />
+                    </a>
                   ))}
                 </div>
               ) : (
-                <EmptyState title="No matching items" copy="Try another search or clear your active filter." onReset={() => { setSellerQuery(""); setActiveSellerFilter("All"); }} />
+                <div className="history-empty"><Store size={30} /><h2>No matching listings</h2><p>Try another listing name or clear the status filter.</p>
+                  <button type="button" className="button button-primary" onClick={() => { setSellerQuery(""); setActiveSellerFilter("All"); }}>Reset search and filters</button>
+                </div>
               )}
             </section>
           )}
 
           {activeSection === "Account" && (
-            <section className="page-section" aria-labelledby="account-heading">
-              <div className="page-heading">
-                <div>
-                  <p className="eyebrow">YOUR PROFILE</p>
-                  <h1 id="account-heading">Account</h1>
-                  <p className="page-subtitle">Manage your profile, preferences and payout details.</p>
-                </div>
-              </div>
+            <section className="purchase-history account-screen" aria-labelledby="account-heading">
+              <header className="history-heading"><h1 id="account-heading">My account</h1></header>
               <div className="account-profile-card">
                 <Image src="/images/kofi-mensah.webp" alt="Kofi Mensah" width={68} height={68} className="account-avatar" unoptimized />
                 <div className="account-profile-copy">
                   <h2>{user?.user_metadata.full_name || "Kofi Mensah"}</h2>
                   <p>{user?.email || "kofi.mensah@afrodesk.cm"}</p>
-                  <span className="verified-label"><ShieldCheck size={14} /> Verified account</span>
+
                 </div>
                 <button type="button" className="button button-outline" onClick={() => showToast("Profile editing is coming soon.")}>Edit profile</button>
               </div>
 
+              <section className="listing-preferences" aria-labelledby="preferences-title">
+                <h2 id="preferences-title">Listing preferences</h2>
+                <ListingOptionField group="type" catalogue={catalogue} settings />
+                <ListingOptionField group="category" catalogue={catalogue} settings />
+                {catalogue.error && <p role="alert">{catalogue.error}</p>}
+              </section>
               {!user ? (
                 <div className="auth-card">
                   <div className="auth-card-heading">
@@ -850,7 +827,7 @@ export default function AfroDeskApp() {
             type="button"
             className={`mobile-nav-link ${activeSection === label ? "mobile-nav-active" : ""}`}
             aria-current={activeSection === label ? "page" : undefined}
-            onClick={() => setActiveSection(label)}
+            onClick={() => { window.location.hash = label.toLowerCase(); setActiveSection(label); }}
           >
             <Icon size={21} strokeWidth={activeSection === label ? 2.2 : 1.8} />
             <span>{label}</span>
@@ -858,54 +835,19 @@ export default function AfroDeskApp() {
         ))}
       </nav>
 
-      {filterOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFilterOpen(false); }}>
-          <section className="modal-card filter-modal" role="dialog" aria-modal="true" aria-labelledby="filter-title">
-            <div className="modal-heading">
-              <div><p className="eyebrow">REFINE YOUR SEARCH</p><h2 id="filter-title">Filter &amp; sort</h2></div>
-              <button type="button" className="icon-button" aria-label="Close filters" onClick={() => setFilterOpen(false)}><X size={19} /></button>
-            </div>
-            <div className="modal-field">
-              <span>Sort by</span>
-              <div className="sort-options">
-                {([
-                  ["relevance", "Relevance"],
-                  ["low", "Price: low to high"],
-                  ["high", "Price: high to low"],
-                ] as const).map(([value, label]) => (
-                  <button key={value} type="button" className={sortMode === value ? "sort-option sort-option-active" : "sort-option"} onClick={() => setSortMode(value)}>
-                    {label}{sortMode === value && <Check size={16} />}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="modal-field">
-              <div className="price-label"><span>Maximum price</span><strong>{formatPrice(maxPrice)}</strong></div>
-              <input type="range" min={5000} max={50000} step={2500} value={maxPrice} onChange={(event) => setMaxPrice(Number(event.target.value))} />
-              <div className="range-labels"><span>5,000 FCFA</span><span>50,000 FCFA</span></div>
-            </div>
-            <div className="modal-actions">
-              <button type="button" className="button button-secondary" onClick={() => { setSortMode("relevance"); setMaxPrice(50000); }}>Reset</button>
-              <button type="button" className="button button-primary" onClick={() => setFilterOpen(false)}>Show {filteredListings.length} listings</button>
-            </div>
-          </section>
-        </div>
-      )}
-
       {createOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreateOpen(false); }}>
           <section className="modal-card create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
             <div className="modal-heading">
-              <div><p className="eyebrow">SELL ON AFRODESK</p><h2 id="create-title">Create a listing</h2></div>
+              <h2 id="create-title">New listing</h2>
               <button type="button" className="icon-button" aria-label="Close listing form" onClick={() => setCreateOpen(false)}><X size={19} /></button>
             </div>
             <form className="create-form" onSubmit={(event) => void handleCreateListing(event)}>
               <label>Listing title<input name="title" placeholder="e.g. Social media launch kit" required maxLength={90} /></label>
-              <div className="form-two-col">
-                <label>Price (FCFA)<input name="price" type="number" min="1" step="1" placeholder="7500" required /></label>
-                <label>Category<select name="category" defaultValue="Templates"><option>Templates</option><option>Branding</option><option>Invoices &amp; docs</option></select></label>
-              </div>
-              <label>Listing type<select name="kind" defaultValue="market"><option value="market">Digital product · Market</option><option value="studio">Creative service · Studio</option></select></label>
+              <label>Price (FCFA)<input name="price" type="number" min="1" step="1" placeholder="7500" required /></label>
+              <ListingOptionField group="type" catalogue={catalogue} />
+              <ListingOptionField group="category" catalogue={catalogue} />
+              {catalogue.error && <p role="alert">{catalogue.error}</p>}
               {dataState === "preview" && <p className="form-hint">Preview mode saves this listing in your current session only.</p>}
               <div className="modal-actions">
                 <button type="button" className="button button-secondary" onClick={() => setCreateOpen(false)}>Cancel</button>
