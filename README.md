@@ -1,6 +1,6 @@
 # AfroDesk
 
-AfroDesk is a responsive Next.js marketplace for digital products and creative services across West and Central Africa. The interface follows the mobile screens in `stitch_afrodesk_marketplace_prototype.zip` and uses FCFA pricing.
+A mobile marketplace for Africans to buy and sell digital products and creative services. It follows the supplied mobile prototype and uses FCFA pricing.
 
 ## Stack
 
